@@ -1,0 +1,33 @@
+# WAYORA local development database.
+# Dedicated to WAYORA only: its own container, volume, network and credentials.
+# Credentials come from the git-ignored root .env (create it with `node scripts/setup-env.mjs`).
+#
+# Start:  pnpm db:up      Stop: pnpm db:stop
+# Never run `docker compose down -v`: it deletes the WAYORA data volume.
+name: wayora
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: wayora-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${WAYORA_DB_ROOT_PASSWORD:?Set WAYORA_DB_ROOT_PASSWORD in .env}
+      MYSQL_ROOT_HOST: localhost # root can only log in from inside the container
+      WAYORA_DB_PASSWORD: ${WAYORA_DB_PASSWORD:?Set WAYORA_DB_PASSWORD in .env}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports:
+      - "127.0.0.1:3309:3306" # reachable from this PC only
+    volumes:
+      - wayora-mysql-data:/var/lib/mysql
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+volumes:
+  wayora-mysql-data:
+    name: wayora-mysql-data # exact name, without the Compose project prefix

@@ -1,0 +1,139 @@
+// WAYORA – database schema (MySQL 8 via Prisma).
+// Phase 0 covers accounts, saved destinations, journeys, journey links and
+// location history. Checkpoints, reminders and notifications arrive in later
+// phases as separate migrations.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model User {
+  id           String   @id @default(cuid()) @db.VarChar(32)
+  email        String   @unique @db.VarChar(255)
+  passwordHash String   @db.VarChar(255)
+  name         String   @db.VarChar(100)
+  timezone     String   @default("Asia/Kolkata") @db.VarChar(64)
+  createdAt    DateTime @default(now()) @db.DateTime(3)
+  updatedAt    DateTime @updatedAt @db.DateTime(3)
+
+  sessions     Session[]
+  destinations Destination[]
+  journeys     Journey[]
+}
+
+model Session {
+  id               String    @id @default(cuid()) @db.VarChar(32)
+  userId           String    @db.VarChar(32)
+  refreshTokenHash String    @unique @db.Char(64)
+  userAgent        String?   @db.VarChar(255)
+  expiresAt        DateTime  @db.DateTime(3)
+  revokedAt        DateTime? @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// A place the user saves for reuse, e.g. "Pondy bus stand" or "Home".
+model Destination {
+  id        String   @id @default(cuid()) @db.VarChar(32)
+  userId    String   @db.VarChar(32)
+  label     String   @db.VarChar(100)
+  address   String?  @db.VarChar(500)
+  lat       Float
+  lng       Float
+  createdAt DateTime @default(now()) @db.DateTime(3)
+  updatedAt DateTime @updatedAt @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum JourneyStatus {
+  WAITING_FOR_TRAVELLER // created by the owner, invite not yet accepted
+  ACTIVE // traveller is sharing
+  PAUSED // traveller stopped sharing temporarily
+  ARRIVED // reached the destination radius
+  ENDED // finished or stopped by owner/traveller
+}
+
+/// A journey is created by the owner (the person waiting), who invites the
+/// traveller with a link. The traveller does not need an account.
+model Journey {
+  id            String        @id @default(cuid()) @db.VarChar(32)
+  ownerId       String        @db.VarChar(32)
+  title         String        @db.VarChar(120)
+  travellerName String        @db.VarChar(100)
+  status        JourneyStatus @default(WAITING_FOR_TRAVELLER)
+
+  destinationLabel String  @db.VarChar(120)
+  destinationLat   Float
+  destinationLng   Float
+  arrivalRadiusM   Int     @default(300)
+
+  lastLat            Float?
+  lastLng            Float?
+  lastAccuracyM      Float?
+  lastSeenAt         DateTime? @db.DateTime(3)
+  distanceRemainingM Int?
+  etaSeconds         Int?
+  etaUpdatedAt       DateTime? @db.DateTime(3)
+
+  startedAt DateTime? @db.DateTime(3)
+  arrivedAt DateTime? @db.DateTime(3)
+  endedAt   DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+  updatedAt DateTime  @updatedAt @db.DateTime(3)
+
+  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links          JourneyLink[]
+  locationPoints LocationPoint[]
+
+  @@index([ownerId, status])
+}
+
+enum JourneyLinkRole {
+  TRAVELLER // may send location for this journey
+  VIEWER // read-only live view
+}
+
+/// Secure link for a journey. Only the SHA-256 hash of the token is stored.
+model JourneyLink {
+  id         String          @id @default(cuid()) @db.VarChar(32)
+  journeyId  String          @db.VarChar(32)
+  role       JourneyLinkRole
+  tokenHash  String          @unique @db.Char(64)
+  label      String?         @db.VarChar(100)
+  expiresAt  DateTime?       @db.DateTime(3)
+  revokedAt  DateTime?       @db.DateTime(3)
+  lastUsedAt DateTime?       @db.DateTime(3)
+  createdAt  DateTime        @default(now()) @db.DateTime(3)
+
+  journey Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId, role])
+}
+
+model LocationPoint {
+  id         BigInt   @id @default(autoincrement())
+  journeyId  String   @db.VarChar(32)
+  lat        Float
+  lng        Float
+  accuracyM  Float?
+  speedMps   Float?
+  heading    Float?
+  recordedAt DateTime @db.DateTime(3)
+  receivedAt DateTime @default(now()) @db.DateTime(3)
+
+  journey Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId, recordedAt])
+}

@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+/*
+ * WAYORA design tokens
+ * Brand: Deep Teal #102D35 · Teal #14B8A6 · Mint #5EEAD4
+ * Semantic colours switch automatically between light and dark mode.
+ */
+:root {
+  --background: #f7f9f9;
+  --surface: #ffffff;
+  --surface-muted: #eef3f3;
+  --foreground: #0f1f24;
+  --muted: #55686d;
+  --border: #dde6e7;
+  --accent: #0f9a8b; /* teal tuned for text contrast on light backgrounds */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b1418;
+    --surface: #111d22;
+    --surface-muted: #16252b;
+    --foreground: #e6f0f1;
+    --muted: #93a7ab;
+    --border: #22343a;
+    --accent: #5eead4;
+  }
+}
+
+@theme inline {
+  --color-brand-deep: #102d35;
+  --color-brand-teal: #14b8a6;
+  --color-brand-mint: #5eead4;
+
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-accent: var(--accent);
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+}

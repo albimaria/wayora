@@ -1,0 +1,32 @@
+{
+  "name": "wayora",
+  "version": "0.1.0",
+  "private": true,
+  "description": "WAYORA – Every journey. One step ahead. Smart journey tracking and arrival notification platform.",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @wayora/api --filter @wayora/web dev",
+    "dev:api": "pnpm --filter @wayora/api dev",
+    "dev:web": "pnpm --filter @wayora/web dev",
+    "build": "pnpm --filter @wayora/api build && pnpm --filter @wayora/web build",
+    "lint": "pnpm -r lint",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate": "pnpm --filter @wayora/api db:migrate",
+    "db:generate": "pnpm --filter @wayora/api db:generate",
+    "db:studio": "pnpm --filter @wayora/api db:studio",
+    "setup:env": "node scripts/setup-env.mjs",
+    "db:up": "docker compose -p wayora -f docker-compose.yml up -d mysql",
+    "db:stop": "docker compose -p wayora -f docker-compose.yml stop mysql",
+    "db:logs": "docker compose -p wayora -f docker-compose.yml logs mysql",
+    "db:verify": "pnpm --filter @wayora/api db:verify",
+    "db:deploy": "pnpm --filter @wayora/api db:deploy",
+    "db:status": "pnpm --filter @wayora/api db:status"
+  },
+  "scarfSettings": {
+    "enabled": false
+  }
+}
