@@ -1,5 +1,6 @@
 import { ApiStatus } from "@/components/api-status";
 import { Logo } from "@/components/brand/logo";
+import { buttonClass, ButtonLink } from "@/components/ui/button";
 
 const FEATURES = [
   {
@@ -49,14 +50,19 @@ export default function Home() {
       <header className="border-b border-border bg-surface/80">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
           <Logo />
-          <nav className="hidden gap-8 text-sm text-muted sm:flex">
-            <a href="#features" className="hover:text-foreground">
-              Features
-            </a>
-            <a href="#how-it-works" className="hover:text-foreground">
-              How it works
-            </a>
-          </nav>
+          <div className="flex items-center gap-6">
+            <nav className="hidden gap-8 text-sm text-muted sm:flex">
+              <a href="#features" className="hover:text-foreground">
+                Features
+              </a>
+              <a href="#how-it-works" className="hover:text-foreground">
+                How it works
+              </a>
+            </nav>
+            <ButtonLink href="/login" variant="secondary">
+              Sign in
+            </ButtonLink>
+          </div>
         </div>
       </header>
 
@@ -74,16 +80,10 @@ export default function Home() {
               know exactly when it&apos;s time to move.
             </p>
             <div className="mt-10 flex flex-wrap gap-3">
-              <a
-                href="#how-it-works"
-                className="rounded-xl bg-brand-deep px-5 py-3 text-sm font-semibold text-white hover:bg-brand-deep/90 dark:bg-brand-teal dark:text-brand-deep dark:hover:bg-brand-mint"
-              >
+              <ButtonLink href="/signup" className="px-5 py-3">
                 Start Tracking
-              </a>
-              <a
-                href="#features"
-                className="rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold hover:bg-surface-muted"
-              >
+              </ButtonLink>
+              <a href="#features" className={buttonClass("secondary", "px-5 py-3")}>
                 Explore Wayora
               </a>
             </div>

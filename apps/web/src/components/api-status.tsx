@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { API_URL } from "@/lib/config";
+import { API_BASE } from "@/lib/config";
 
 type Status = "checking" | "ok" | "degraded" | "offline";
 
@@ -25,7 +25,7 @@ export function ApiStatus() {
 
   useEffect(() => {
     const controller = new AbortController();
-    fetch(`${API_URL}/health`, { signal: controller.signal, cache: "no-store" })
+    fetch(`${API_BASE}/health`, { signal: controller.signal, cache: "no-store" })
       .then(async (res) => {
         if (res.ok) return setStatus("ok");
         setStatus(res.status === 503 ? "degraded" : "offline");

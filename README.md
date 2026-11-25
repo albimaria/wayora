@@ -17,6 +17,16 @@ WAYORA is a smart journey tracking and arrival notification website. When someon
 
 WAYORA is a website only. Browsers stop sharing location when the traveller's phone is locked or the tab is in the background, so WAYORA is designed to handle gaps honestly (last seen time, estimated position, "tap to resume" requests).
 
+## Current status
+
+- **Phase 0 (done):** project foundation, branding, isolated dev database.
+- **Phase 1 (done):** accounts (sign up, sign in, sign out, delete account), saved places, and journeys (create, view, edit, end, delete) with a map picker.
+- **Next:** traveller invite links and live location sharing.
+
+## Maps
+
+Maps use [Leaflet](https://leafletjs.com) with free OpenStreetMap tiles; no API key is needed. OpenStreetMap's public tile servers are meant for light use only, so before a public launch, WAYORA should switch to a tile provider with a free tier.
+
 ## Project structure
 
 ```

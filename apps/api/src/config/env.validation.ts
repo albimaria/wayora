@@ -3,6 +3,7 @@ export interface WayoraEnv {
   PORT: number;
   WEB_ORIGIN: string;
   DATABASE_URL: string;
+  JWT_ACCESS_SECRET: string;
 }
 
 /**
@@ -29,6 +30,13 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     );
   }
 
+  const jwtSecret = readString(raw.JWT_ACCESS_SECRET, '');
+  if (jwtSecret.length < 32 || jwtSecret.startsWith('CHANGE_ME')) {
+    errors.push(
+      'JWT_ACCESS_SECRET must be a random secret of at least 32 characters (run `pnpm setup:env`)',
+    );
+  }
+
   if (errors.length > 0) {
     throw new Error(`WAYORA API configuration is invalid:\n - ${errors.join('\n - ')}`);
   }
@@ -38,6 +46,7 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     PORT: port,
     WEB_ORIGIN: readString(raw.WEB_ORIGIN, 'http://localhost:3000'),
     DATABASE_URL: databaseUrl,
+    JWT_ACCESS_SECRET: jwtSecret,
   };
 }
 
