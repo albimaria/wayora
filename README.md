@@ -61,7 +61,7 @@ Before hosting WAYORA publicly:
 
 ## Hosting for free (private use)
 
-Anyone with the website link can sign up and use WAYORA; the site is hidden from search engines, so only people you share the link with will find it (optionally limit sign-up with `SIGNUP_ALLOWED_EMAILS`). The recommended free setup is Vercel (website) + Render (API) + Aiven (MySQL) + UptimeRobot (keeps the API awake), using `render.yaml` and `apps/web/vercel.json`. Step-by-step guide: [deploy/HOSTING.md](deploy/HOSTING.md).
+Anyone with the website link can sign up and use WAYORA; the site is hidden from search engines, so only people you share the link with will find it (optionally limit sign-up with `SIGNUP_ALLOWED_EMAILS`). The recommended free setup is Vercel (website) + Render (API) + TiDB Cloud Starter (MySQL-compatible database) + UptimeRobot (keeps the API awake), using `render.yaml` and `apps/web/vercel.json`. Step-by-step guide: [deploy/HOSTING.md](deploy/HOSTING.md).
 
 ## Deploying (one free server)
 

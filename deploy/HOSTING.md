@@ -6,7 +6,7 @@ WAYORA is meant for you and the people you share the link with. Anyone who opens
 |---|---|---|
 | Website (Next.js) | Vercel | Free, always on |
 | API (NestJS) | Render (free web service) | Free |
-| Database (MySQL) | Aiven (free MySQL) | Free |
+| Database (MySQL-compatible) | TiDB Cloud Starter | Free (about 5 GB) |
 | Keep the API awake | UptimeRobot (5-minute check) | Free |
 
 Render's free plan sleeps after 15 minutes without traffic; UptimeRobot's check every 5 minutes keeps it awake so live tracking and "time to leave" reminders work. Render gives 750 free hours per month per account, shared by all your Render services.
@@ -19,12 +19,17 @@ Recommended for a private app: make the repository private first (GitHub → `al
 
 Push the code (`git push -u origin main`).
 
-## 2. Database: Aiven
+## 2. Database: TiDB Cloud Starter
 
-1. Sign up at aiven.io and create a service: **MySQL**, **Free plan**, pick a region near you.
-2. When it is running, open the service's **Overview**:
-   - copy the **Service URI** (starts with `mysql://`), for Render's `DATABASE_URL`;
-   - download the **CA certificate** (`ca.pem`) and open it in a text editor, for Render's `DATABASE_CA_CERT`.
+(Aiven retired its free MySQL plan in November 2026. TiDB Cloud Starter is free and MySQL 8.0 compatible; WAYORA's migrations and full journey flow were tested against TiDB.)
+
+1. Sign up at tidbcloud.com (Google or GitHub sign-in) and create a **Starter** (free) instance. Pick an AWS region near Render's Singapore, e.g. **Singapore (ap-southeast-1)**.
+2. Open the instance → **SQL Editor** and run: `CREATE DATABASE wayora;`
+3. Click **Connect**, choose "General", and **generate a password**. Note the **host**, **port** (4000) and **user** (looks like `xxxx.root`).
+4. Build the connection string for Render's `DATABASE_URL`:
+   `mysql://USER:PASSWORD@HOST:4000/wayora`
+   (If the password has characters like `@ : / ? #`, generate a new one; TiDB's generated passwords are normally letters and digits.)
+5. TiDB uses a publicly trusted certificate: keep `DATABASE_SSL=true` and leave `DATABASE_CA_CERT` empty.
 
 ## 3. Notification keys
 
@@ -40,8 +45,8 @@ Open `deploy/.env.hosted` and keep it open: you'll copy `VAPID_PUBLIC_KEY`, `VAP
 
 1. Render dashboard → **New → Blueprint** → choose the `wayora` repository. Render reads `render.yaml`.
 2. Fill in the values it asks for:
-   - `DATABASE_URL`: the Aiven Service URI
-   - `DATABASE_CA_CERT`: the full contents of `ca.pem`
+   - `DATABASE_URL`: the TiDB connection string from step 2
+   - `DATABASE_CA_CERT`: leave empty for TiDB
    - `WEB_ORIGIN`: your website address, e.g. `https://wayora.vercel.app` (you can correct it after step 5)
    - `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`: from `deploy/.env.hosted`
    - `ORS_API_KEY`: optional (road travel times); leave empty if you don't have one

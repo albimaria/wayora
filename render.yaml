@@ -31,7 +31,8 @@ services:
         generateValue: true
       - key: LINK_SECRET
         generateValue: true
-      # Database (Aiven free MySQL): its service URI, TLS on, and its CA certificate.
+      # Database (TiDB Cloud Starter, free, MySQL-compatible): mysql://USER:PASSWORD@HOST:4000/wayora
+      # TLS on. DATABASE_CA_CERT: leave empty for TiDB (only for providers with their own CA).
       - key: DATABASE_URL
         sync: false
       - key: DATABASE_SSL
