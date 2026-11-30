@@ -9,31 +9,47 @@ export interface LatLng {
   lng: number;
 }
 
+export type MarkerKind = "pickup" | "origin" | "traveller";
+
+export interface MapMarker extends LatLng {
+  id: string;
+  kind: MarkerKind;
+  label?: string;
+}
+
 export interface LeafletMapProps {
-  /** The selected point, shown as a teal marker. */
-  marker?: LatLng | null;
-  /** Draws a circle of this radius (metres) around the marker, e.g. the arrival zone. */
-  radiusM?: number;
+  markers?: MapMarker[];
+  /** A shaded circle, e.g. the arrival zone around the pickup point. */
+  circle?: (LatLng & { radiusM: number }) | null;
   /** When set, clicking the map picks a point. */
   onPick?: (point: LatLng) => void;
+  /** Change this value to re-fit the view to all markers (e.g. when a new marker appears). */
+  fitKey?: string;
   className?: string;
 }
 
 const DEFAULT_CENTER: L.LatLngTuple = [20.59, 78.96]; // India
 const DEFAULT_ZOOM = 5;
-const MARKER_ZOOM = 15;
-const TEAL = "#14B8A6";
+const SINGLE_MARKER_ZOOM = 15;
+
+const STYLES: Record<MarkerKind, L.CircleMarkerOptions> = {
+  pickup: { radius: 9, color: "#ffffff", weight: 3, fillColor: "#14B8A6", fillOpacity: 1 },
+  origin: { radius: 7, color: "#ffffff", weight: 3, fillColor: "#102D35", fillOpacity: 1 },
+  traveller: { radius: 10, color: "#102D35", weight: 3, fillColor: "#5EEAD4", fillOpacity: 1 },
+};
 
 /**
  * Map built on Leaflet with OpenStreetMap tiles (free, no API key).
- * Client-only: load it through `@/components/map` which disables SSR.
+ * Client-only: import it from `@/components/map`, which disables SSR.
  */
-export default function LeafletMap({ marker, radiusM, onPick, className }: LeafletMapProps) {
+export default function LeafletMap({ markers = [], circle, onPick, fitKey, className }: LeafletMapProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<L.Map | null>(null);
-  const markerRef = useRef<L.CircleMarker | null>(null);
+  const markerLayers = useRef(new Map<string, L.CircleMarker>());
   const circleRef = useRef<L.Circle | null>(null);
+  const lastFitKey = useRef<string | undefined>(undefined);
   const onPickRef = useRef(onPick);
+
   useEffect(() => {
     onPickRef.current = onPick;
   }, [onPick]);
@@ -41,7 +57,7 @@ export default function LeafletMap({ marker, radiusM, onPick, className }: Leafl
   // Create the map once.
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
-    const map = L.map(containerRef.current, { zoomControl: true, attributionControl: true });
+    const map = L.map(containerRef.current);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       maxZoom: 19,
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -52,55 +68,58 @@ export default function LeafletMap({ marker, radiusM, onPick, className }: Leafl
     });
     mapRef.current = map;
 
-    // The container can change size after layout (e.g. in a grid); keep tiles aligned.
+    const layers = markerLayers.current;
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(containerRef.current);
-
     return () => {
       observer.disconnect();
       map.remove();
       mapRef.current = null;
-      markerRef.current = null;
+      layers.clear();
       circleRef.current = null;
+      lastFitKey.current = undefined;
     };
   }, []);
 
-  // Keep the marker and arrival circle in sync with props.
+  const markersKey = markers.map((m) => `${m.id}:${m.lat}:${m.lng}:${m.label ?? ""}`).join("|");
+
+  // Sync markers, circle and view with props.
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
+    const layers = markerLayers.current;
 
-    if (!marker) {
-      markerRef.current?.remove();
-      circleRef.current?.remove();
-      markerRef.current = null;
-      circleRef.current = null;
-      return;
+    const wanted = new Set(markers.map((m) => m.id));
+    for (const [id, layer] of layers) {
+      if (!wanted.has(id)) {
+        layer.remove();
+        layers.delete(id);
+      }
     }
-
-    const position: L.LatLngTuple = [marker.lat, marker.lng];
-    if (markerRef.current) {
-      markerRef.current.setLatLng(position);
-    } else {
-      markerRef.current = L.circleMarker(position, {
-        radius: 9,
-        color: "#ffffff",
-        weight: 3,
-        fillColor: TEAL,
-        fillOpacity: 1,
-      }).addTo(map);
-    }
-
-    if (radiusM) {
-      if (circleRef.current) {
-        circleRef.current.setLatLng(position).setRadius(radiusM);
+    for (const marker of markers) {
+      const position: L.LatLngTuple = [marker.lat, marker.lng];
+      let layer = layers.get(marker.id);
+      if (layer) {
+        layer.setLatLng(position);
       } else {
-        circleRef.current = L.circle(position, {
-          radius: radiusM,
-          color: TEAL,
+        layer = L.circleMarker(position, STYLES[marker.kind]).addTo(map);
+        layers.set(marker.id, layer);
+      }
+      if (marker.label) layer.bindTooltip(marker.label, { direction: "top", offset: [0, -8] });
+      if (marker.kind === "traveller") layer.bringToFront();
+    }
+
+    if (circle) {
+      if (circleRef.current) {
+        circleRef.current.setLatLng([circle.lat, circle.lng]).setRadius(circle.radiusM);
+      } else {
+        circleRef.current = L.circle([circle.lat, circle.lng], {
+          radius: circle.radiusM,
+          color: "#14B8A6",
           weight: 1.5,
-          fillColor: TEAL,
+          fillColor: "#14B8A6",
           fillOpacity: 0.12,
+          interactive: false,
         }).addTo(map);
       }
     } else {
@@ -108,8 +127,19 @@ export default function LeafletMap({ marker, radiusM, onPick, className }: Leafl
       circleRef.current = null;
     }
 
-    map.setView(position, Math.max(map.getZoom(), MARKER_ZOOM));
-  }, [marker?.lat, marker?.lng, radiusM]); // eslint-disable-line react-hooks/exhaustive-deps
+    const key = fitKey ?? markersKey;
+    if (markers.length > 0 && key !== lastFitKey.current) {
+      lastFitKey.current = key;
+      if (markers.length === 1) {
+        map.setView([markers[0].lat, markers[0].lng], Math.max(map.getZoom(), SINGLE_MARKER_ZOOM));
+      } else {
+        map.fitBounds(L.latLngBounds(markers.map((m) => [m.lat, m.lng] as L.LatLngTuple)), {
+          padding: [40, 40],
+          maxZoom: SINGLE_MARKER_ZOOM,
+        });
+      }
+    }
+  }, [markersKey, circle?.lat, circle?.lng, circle?.radiusM, fitKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div

@@ -7,7 +7,7 @@ import { useSession } from "@/components/session-provider";
 import { ButtonLink } from "@/components/ui/button";
 import { FormErrors } from "@/components/ui/field";
 import { api, friendlyMessages } from "@/lib/api";
-import { timeAgo } from "@/lib/format";
+import { formatDistance, timeAgo } from "@/lib/format";
 import { FINISHED_STATUSES, type Journey } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -64,17 +64,20 @@ function JourneyList({ title, journeys }: { title: string; journeys: Journey[] }
               className="block rounded-2xl border border-border bg-surface p-5 transition-colors hover:border-brand-teal/50"
             >
               <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-semibold">{journey.title}</p>
-                  <p className="mt-0.5 truncate text-sm text-muted">{journey.travellerName}</p>
-                </div>
+                <p className="min-w-0 truncate font-semibold">{journey.title}</p>
                 <JourneyStatusBadge status={journey.status} />
               </div>
-              <p className="mt-4 truncate text-sm">
-                <span className="text-muted">To </span>
-                {journey.destination.label}
+              {journey.distanceRemainingM !== null && !FINISHED_STATUSES.includes(journey.status) && (
+                <p className="mt-4 text-sm">
+                  <span className="text-2xl font-semibold">{formatDistance(journey.distanceRemainingM)}</span>
+                  <span className="text-muted"> from the pickup point</span>
+                </p>
+              )}
+              <p className="mt-3 text-xs text-muted">
+                {journey.lastPosition
+                  ? `Last location ${timeAgo(journey.lastPosition.seenAt)}`
+                  : `Created ${timeAgo(journey.createdAt)}`}
               </p>
-              <p className="mt-1 text-xs text-muted">Created {timeAgo(journey.createdAt)}</p>
             </Link>
           </li>
         ))}

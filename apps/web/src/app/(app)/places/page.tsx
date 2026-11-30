@@ -74,7 +74,12 @@ export default function PlacesPage() {
       {adding && (
         <form onSubmit={addPlace} className="space-y-4 rounded-3xl border border-border bg-surface p-6">
           <h2 className="font-semibold">New place</h2>
-          <LocationPicker value={draft} onChange={setDraft} />
+          <LocationPicker
+            value={draft}
+            onChange={setDraft}
+            searchLabel="Search for the place"
+            searchPlaceholder="e.g. Puducherry New Bus Stand"
+          />
           <div className="flex gap-3">
             <Button type="submit" loading={saving}>
               Save place
@@ -124,7 +129,18 @@ export default function PlacesPage() {
               </li>
             ))}
           </ul>
-          <Map marker={selected ?? places[0]} className="h-96" />
+          <Map
+            markers={[
+              {
+                id: "place",
+                kind: "pickup",
+                lat: (selected ?? places[0]).lat,
+                lng: (selected ?? places[0]).lng,
+                label: (selected ?? places[0]).label,
+              },
+            ]}
+            className="h-96"
+          />
         </div>
       )}
     </div>

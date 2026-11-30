@@ -4,6 +4,10 @@ export interface WayoraEnv {
   WEB_ORIGIN: string;
   DATABASE_URL: string;
   JWT_ACCESS_SECRET: string;
+  LINK_SECRET: string;
+  VAPID_PUBLIC_KEY: string;
+  VAPID_PRIVATE_KEY: string;
+  VAPID_SUBJECT: string;
 }
 
 /**
@@ -30,11 +34,24 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     );
   }
 
-  const jwtSecret = readString(raw.JWT_ACCESS_SECRET, '');
-  if (jwtSecret.length < 32 || jwtSecret.startsWith('CHANGE_ME')) {
-    errors.push(
-      'JWT_ACCESS_SECRET must be a random secret of at least 32 characters (run `pnpm setup:env`)',
-    );
+  const secret = (name: string, minLength: number): string => {
+    const value = readString(raw[name], '');
+    if (value.length < minLength || value.startsWith('CHANGE_ME')) {
+      errors.push(`${name} must be a random secret of at least ${minLength} characters (run \`pnpm setup:env\`)`);
+    }
+    return value;
+  };
+  const jwtSecret = secret('JWT_ACCESS_SECRET', 32);
+  const linkSecret = secret('LINK_SECRET', 32);
+
+  const vapidPublic = readString(raw.VAPID_PUBLIC_KEY, '');
+  const vapidPrivate = readString(raw.VAPID_PRIVATE_KEY, '');
+  if (base64UrlLength(vapidPublic) !== 65 || base64UrlLength(vapidPrivate) !== 32) {
+    errors.push('VAPID_PUBLIC_KEY / VAPID_PRIVATE_KEY are missing or invalid (run `pnpm setup:env`)');
+  }
+  const vapidSubject = readString(raw.VAPID_SUBJECT, '');
+  if (!/^(mailto:|https:\/\/)/.test(vapidSubject)) {
+    errors.push('VAPID_SUBJECT must start with mailto: or https://');
   }
 
   if (errors.length > 0) {
@@ -47,9 +64,17 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     WEB_ORIGIN: readString(raw.WEB_ORIGIN, 'http://localhost:3000'),
     DATABASE_URL: databaseUrl,
     JWT_ACCESS_SECRET: jwtSecret,
+    LINK_SECRET: linkSecret,
+    VAPID_PUBLIC_KEY: vapidPublic,
+    VAPID_PRIVATE_KEY: vapidPrivate,
+    VAPID_SUBJECT: vapidSubject,
   };
 }
 
 function readString(value: unknown, fallback: string): string {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : fallback;
+}
+
+function base64UrlLength(value: string): number {
+  return /^[A-Za-z0-9_-]+$/.test(value) ? Buffer.from(value, 'base64url').length : -1;
 }

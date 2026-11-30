@@ -7,6 +7,7 @@ import { AuthModule } from './auth/auth.module.js';
 import { OriginGuard } from './common/origin.guard.js';
 import { validateEnv } from './config/env.validation.js';
 import { DestinationsModule } from './destinations/destinations.module.js';
+import { GeoModule } from './geo/geo.module.js';
 import { HealthModule } from './health/health.module.js';
 import { JourneysModule } from './journeys/journeys.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
@@ -23,6 +24,7 @@ import { UsersModule } from './users/users.module.js';
     UsersModule,
     DestinationsModule,
     JourneysModule,
+    GeoModule,
   ],
   providers: [
     // Guards run in this order: rate limit, origin check, then sign-in.

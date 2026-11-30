@@ -4,6 +4,10 @@ describe('validateEnv', () => {
   const valid = {
     DATABASE_URL: 'mysql://user:pass@localhost:3306/wayora',
     JWT_ACCESS_SECRET: 'a'.repeat(32),
+    LINK_SECRET: 'b'.repeat(32),
+    VAPID_PUBLIC_KEY: Buffer.alloc(65, 4).toString('base64url'),
+    VAPID_PRIVATE_KEY: Buffer.alloc(32, 7).toString('base64url'),
+    VAPID_SUBJECT: 'mailto:test@example.com',
   };
 
   it('applies defaults for optional values', () => {
@@ -11,8 +15,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'development',
       PORT: 4000,
       WEB_ORIGIN: 'http://localhost:3000',
-      DATABASE_URL: valid.DATABASE_URL,
-      JWT_ACCESS_SECRET: valid.JWT_ACCESS_SECRET,
+      ...valid,
     });
   });
 
@@ -25,10 +28,15 @@ describe('validateEnv', () => {
     expect(() => validateEnv({ ...valid, PORT: 'abc' })).toThrow(/PORT/);
   });
 
-  it('rejects a short or placeholder JWT secret', () => {
+  it('rejects short or placeholder secrets', () => {
     expect(() => validateEnv({ ...valid, JWT_ACCESS_SECRET: 'short' })).toThrow(/JWT_ACCESS_SECRET/);
-    expect(() =>
-      validateEnv({ ...valid, JWT_ACCESS_SECRET: 'CHANGE_ME_JWT_' + 'x'.repeat(40) }),
-    ).toThrow(/JWT_ACCESS_SECRET/);
+    expect(() => validateEnv({ ...valid, LINK_SECRET: 'CHANGE_ME_LINK' + 'x'.repeat(40) })).toThrow(
+      /LINK_SECRET/,
+    );
+  });
+
+  it('rejects invalid VAPID settings', () => {
+    expect(() => validateEnv({ ...valid, VAPID_PUBLIC_KEY: 'abc' })).toThrow(/VAPID/);
+    expect(() => validateEnv({ ...valid, VAPID_SUBJECT: 'me@example.com' })).toThrow(/VAPID_SUBJECT/);
   });
 });

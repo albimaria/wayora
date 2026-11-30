@@ -21,7 +21,18 @@ WAYORA is a website only. Browsers stop sharing location when the traveller's ph
 
 - **Phase 0 (done):** project foundation, branding, isolated dev database.
 - **Phase 1 (done):** accounts (sign up, sign in, sign out, delete account), saved places, and journeys (create, view, edit, end, delete) with a map picker.
-- **Next:** traveller invite links and live location sharing.
+- **Phase 2 (done):** simplified journey form (pickup point + where you are now) with place search, traveller invite links (WhatsApp / copy / share), the traveller's Travel Mode page, live updates, distance to pickup, arrival detection, and "Request location" via browser notifications with a WhatsApp fallback.
+- **Next:** travel time (ETA) and the "time to leave" reminder.
+
+## Testing with a real phone
+
+Browsers only allow location sharing on `https://` pages (or `localhost` on the same computer). To test with your relatives' phones before WAYORA is hosted, expose the website through an HTTPS tunnel, for example a free Cloudflare quick tunnel:
+
+```sh
+cloudflared tunnel --url http://localhost:3000
+```
+
+Open WAYORA on the `https://….trycloudflare.com` address it prints and create the journey from there, so invite links use that address. Add the address to `WEB_ORIGIN` in `apps/api/.env` (comma-separated), then restart the API.
 
 ## Maps
 

@@ -5,18 +5,17 @@ import { api, friendlyMessages } from "@/lib/api";
 import type { Destination, Place } from "@/lib/types";
 import { LocationPicker } from "./map/location-picker";
 import { Button } from "./ui/button";
-import { FormErrors, TextField } from "./ui/field";
+import { FormErrors } from "./ui/field";
 
 export interface JourneyFormValues {
-  title: string;
-  travellerName: string;
   destination: Place;
+  origin: Place;
   arrivalRadiusM: number;
   saveDestination: boolean;
 }
 
 interface JourneyFormProps {
-  initial?: Partial<Omit<JourneyFormValues, "saveDestination">>;
+  initial?: { destination?: Place; origin?: Place | null; arrivalRadiusM?: number };
   submitLabel: string;
   /** Offer "save this place" (only when creating). */
   allowSaveDestination?: boolean;
@@ -24,10 +23,12 @@ interface JourneyFormProps {
   onCancel?: () => void;
 }
 
+const isPlace = (p: Partial<Place>): p is Place =>
+  typeof p.lat === "number" && typeof p.lng === "number" && !!p.label?.trim();
+
 export function JourneyForm({ initial, submitLabel, allowSaveDestination, onSubmit, onCancel }: JourneyFormProps) {
-  const [title, setTitle] = useState(initial?.title ?? "");
-  const [travellerName, setTravellerName] = useState(initial?.travellerName ?? "");
-  const [destination, setDestination] = useState<Partial<Place>>(initial?.destination ?? {});
+  const [pickup, setPickup] = useState<Partial<Place>>(initial?.destination ?? {});
+  const [origin, setOrigin] = useState<Partial<Place>>(initial?.origin ?? {});
   const [radius, setRadius] = useState(initial?.arrivalRadiusM ?? 300);
   const [saveDestination, setSaveDestination] = useState(false);
   const [savedPlaces, setSavedPlaces] = useState<Destination[]>([]);
@@ -40,30 +41,24 @@ export function JourneyForm({ initial, submitLabel, allowSaveDestination, onSubm
       .catch(() => setSavedPlaces([]));
   }, []);
 
-  const pickedSaved = savedPlaces.some(
-    (p) => p.lat === destination.lat && p.lng === destination.lng && p.label === destination.label,
-  );
+  const pickupIsSaved = savedPlaces.some((p) => p.lat === pickup.lat && p.lng === pickup.lng);
+  const originPoint = isPlace(origin) ? { lat: origin.lat, lng: origin.lng } : null;
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const problems: string[] = [];
-    if (!title.trim()) problems.push("Give the journey a name.");
-    if (!travellerName.trim()) problems.push("Enter the traveller's name.");
-    if (!destination.label?.trim()) problems.push("Give the destination a name.");
-    if (typeof destination.lat !== "number" || typeof destination.lng !== "number") {
-      problems.push("Choose the destination on the map.");
-    }
+    if (!isPlace(pickup)) problems.push("Choose where they're arriving.");
+    if (!isPlace(origin)) problems.push("Tell WAYORA where you are now.");
     setErrors(problems);
-    if (problems.length > 0) return;
+    if (!isPlace(pickup) || !isPlace(origin)) return;
 
     setSubmitting(true);
     try {
       await onSubmit({
-        title: title.trim(),
-        travellerName: travellerName.trim(),
-        destination: { label: destination.label!.trim(), lat: destination.lat!, lng: destination.lng! },
+        destination: { label: pickup.label.trim(), lat: pickup.lat, lng: pickup.lng },
+        origin: { label: origin.label.trim(), lat: origin.lat, lng: origin.lng },
         arrivalRadiusM: radius,
-        saveDestination: allowSaveDestination === true && saveDestination && !pickedSaved,
+        saveDestination: allowSaveDestination === true && saveDestination && !pickupIsSaved,
       });
     } catch (error) {
       setErrors(friendlyMessages(error));
@@ -72,37 +67,26 @@ export function JourneyForm({ initial, submitLabel, allowSaveDestination, onSubm
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8" noValidate>
+    <form onSubmit={handleSubmit} className="space-y-10" noValidate>
       <FormErrors messages={errors} />
 
-      <section className="grid gap-4 sm:grid-cols-2">
-        <TextField
-          label="Journey name"
-          placeholder="e.g. Relatives arriving from KK"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          maxLength={120}
-          required
-        />
-        <TextField
-          label="Who is travelling?"
-          placeholder="e.g. Aunt & Uncle"
-          value={travellerName}
-          onChange={(e) => setTravellerName(e.target.value)}
-          maxLength={100}
-          required
-        />
-      </section>
-
-      <section className="space-y-3">
+      <section className="space-y-4">
         <div>
-          <h2 className="font-semibold">Where will they arrive?</h2>
-          <p className="text-sm text-muted">
-            The place you&apos;ll meet them, like a bus stand, not necessarily your home.
-          </p>
+          <h2 className="text-lg font-semibold">1. Where are they arriving?</h2>
+          <p className="text-sm text-muted">The place they get down, where you&apos;ll pick them up.</p>
         </div>
-        <LocationPicker value={destination} onChange={setDestination} savedPlaces={savedPlaces} radiusM={radius} />
-        {allowSaveDestination && !pickedSaved && (
+        <LocationPicker
+          value={pickup}
+          onChange={setPickup}
+          searchLabel="Pickup point"
+          searchPlaceholder="e.g. Puducherry New Bus Stand"
+          savedPlaces={savedPlaces}
+          radiusM={radius}
+          near={originPoint}
+          markerKind="pickup"
+          currentLocationLabel="Pickup point"
+        />
+        {allowSaveDestination && isPlace(pickup) && !pickupIsSaved && (
           <label className="flex items-center gap-2 text-sm">
             <input
               type="checkbox"
@@ -110,18 +94,36 @@ export function JourneyForm({ initial, submitLabel, allowSaveDestination, onSubm
               onChange={(e) => setSaveDestination(e.target.checked)}
               className="h-4 w-4 accent-brand-teal"
             />
-            Save this place for future journeys
+            Save this place for next time
           </label>
         )}
       </section>
 
-      <section>
-        <label htmlFor="radius" className="mb-1.5 block font-semibold">
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">2. Where are you now?</h2>
+          <p className="text-sm text-muted">
+            Only you can see this. WAYORA uses it to work out when you should leave.
+          </p>
+        </div>
+        <LocationPicker
+          value={origin}
+          onChange={setOrigin}
+          searchLabel="Or search for where you'll start from"
+          searchPlaceholder="e.g. your home area"
+          near={isPlace(pickup) ? { lat: pickup.lat, lng: pickup.lng } : null}
+          markerKind="origin"
+          currentLocationLabel="My location"
+          preferCurrentLocation
+        />
+      </section>
+
+      <details className="rounded-2xl border border-border bg-surface p-4">
+        <summary className="cursor-pointer text-sm font-medium">
           Arrival zone: {radius >= 1000 ? `${(radius / 1000).toFixed(1)} km` : `${radius} m`}
-        </label>
-        <p className="mb-3 text-sm text-muted">They count as arrived once they&apos;re this close to the destination.</p>
+        </summary>
+        <p className="mt-3 mb-3 text-sm text-muted">They count as arrived once they&apos;re this close to the pickup point.</p>
         <input
-          id="radius"
           type="range"
           min={50}
           max={2000}
@@ -129,8 +131,9 @@ export function JourneyForm({ initial, submitLabel, allowSaveDestination, onSubm
           value={radius}
           onChange={(e) => setRadius(Number(e.target.value))}
           className="w-full accent-brand-teal"
+          aria-label="Arrival zone radius"
         />
-      </section>
+      </details>
 
       <div className="flex flex-wrap gap-3">
         <Button type="submit" loading={submitting}>

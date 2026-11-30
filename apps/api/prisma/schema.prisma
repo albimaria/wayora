@@ -22,9 +22,10 @@ model User {
   createdAt    DateTime @default(now()) @db.DateTime(3)
   updatedAt    DateTime @updatedAt @db.DateTime(3)
 
-  sessions     Session[]
-  destinations Destination[]
-  journeys     Journey[]
+  sessions          Session[]
+  destinations      Destination[]
+  journeys          Journey[]
+  pushSubscriptions PushSubscription[]
 }
 
 model Session {
@@ -71,13 +72,19 @@ model Journey {
   id            String        @id @default(cuid()) @db.VarChar(32)
   ownerId       String        @db.VarChar(32)
   title         String        @db.VarChar(120)
-  travellerName String        @db.VarChar(100)
+  travellerName String?       @db.VarChar(100)
   status        JourneyStatus @default(WAITING_FOR_TRAVELLER)
 
-  destinationLabel String  @db.VarChar(120)
+  /// Pickup point: where the traveller arrives and the owner meets them.
+  destinationLabel String @db.VarChar(120)
   destinationLat   Float
   destinationLng   Float
-  arrivalRadiusM   Int     @default(300)
+  arrivalRadiusM   Int    @default(300)
+
+  /// Where the owner starts from (for the departure reminder). Never shown to the traveller.
+  originLabel String? @db.VarChar(120)
+  originLat   Float?
+  originLng   Float?
 
   lastLat            Float?
   lastLng            Float?
@@ -93,11 +100,51 @@ model Journey {
   createdAt DateTime  @default(now()) @db.DateTime(3)
   updatedAt DateTime  @updatedAt @db.DateTime(3)
 
-  owner          User            @relation(fields: [ownerId], references: [id], onDelete: Cascade)
-  links          JourneyLink[]
-  locationPoints LocationPoint[]
+  owner             User               @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  links             JourneyLink[]
+  locationPoints    LocationPoint[]
+  pushSubscriptions PushSubscription[]
+  locationRequests  LocationRequest[]
 
   @@index([ownerId, status])
+}
+
+/// A browser's Web Push subscription: either a signed-in user's browser, or the
+/// traveller's browser for one journey (travellers have no account).
+model PushSubscription {
+  id            String    @id @default(cuid()) @db.VarChar(32)
+  userId        String?   @db.VarChar(32)
+  journeyId     String?   @db.VarChar(32)
+  endpoint      String    @db.Text
+  endpointHash  String    @unique @db.Char(64)
+  p256dh        String    @db.VarChar(255)
+  auth          String    @db.VarChar(255)
+  createdAt     DateTime  @default(now()) @db.DateTime(3)
+  lastSuccessAt DateTime? @db.DateTime(3)
+
+  user    User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  journey Journey? @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([journeyId])
+}
+
+enum LocationRequestChannel {
+  PUSH
+  WHATSAPP
+}
+
+/// The owner pressed "Request location"; fulfilled when the next position arrives.
+model LocationRequest {
+  id          String                 @id @default(cuid()) @db.VarChar(32)
+  journeyId   String                 @db.VarChar(32)
+  channel     LocationRequestChannel
+  createdAt   DateTime               @default(now()) @db.DateTime(3)
+  fulfilledAt DateTime?              @db.DateTime(3)
+
+  journey Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId, createdAt])
 }
 
 enum JourneyLinkRole {

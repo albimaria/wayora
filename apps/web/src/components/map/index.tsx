@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 
-export type { LatLng, LeafletMapProps } from "./leaflet-map";
+export type { LatLng, LeafletMapProps, MapMarker, MarkerKind } from "./leaflet-map";
 
 /** The map, loaded only in the browser (Leaflet needs `window`). */
 export const Map = dynamic(() => import("./leaflet-map"), {

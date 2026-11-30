@@ -3,7 +3,7 @@
 // - New files get fresh random credentials.
 // - Existing files are never rewritten: only keys missing from them are appended.
 // - Secrets are never printed.
-import { randomBytes } from 'node:crypto';
+import { createECDH, randomBytes } from 'node:crypto';
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -62,7 +62,22 @@ function addMissingKeys(file, values) {
   for (const line of missing) console.log(`added    ${line.split('=')[0]} to ${file.name}`);
 }
 
-const generated = { CHANGE_ME_JWT: secret(48) };
+/** VAPID key pair for Web Push: P-256, base64url (65-byte public, 32-byte private). */
+function vapidKeys() {
+  const ecdh = createECDH('prime256v1');
+  ecdh.generateKeys();
+  const priv = ecdh.getPrivateKey();
+  const padded = Buffer.concat([Buffer.alloc(32 - priv.length), priv]);
+  return { publicKey: ecdh.getPublicKey().toString('base64url'), privateKey: padded.toString('base64url') };
+}
+
+const vapid = vapidKeys();
+const generated = {
+  CHANGE_ME_JWT: secret(48),
+  CHANGE_ME_LINK: secret(32),
+  CHANGE_ME_VAPID_PUBLIC: vapid.publicKey,
+  CHANGE_ME_VAPID_PRIVATE: vapid.privateKey,
+};
 
 const rootExists = existsSync(files.root.path);
 const apiExists = existsSync(files.api.path);

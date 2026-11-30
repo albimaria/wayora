@@ -16,15 +16,18 @@ export default function NewJourneyPage() {
       </Link>
       <h1 className="mt-3 text-2xl font-semibold tracking-tight">New journey</h1>
       <p className="mt-1 mb-8 text-sm text-muted">
-        Set up the journey now. You&apos;ll be able to send the traveller an invite link next.
+        Two quick steps. Then you&apos;ll get a link to send to the person travelling.
       </p>
       <JourneyForm
-        submitLabel="Create journey"
+        submitLabel="Create journey & get link"
         allowSaveDestination
         onCancel={() => router.push("/dashboard")}
         onSubmit={async (values) => {
-          const { journey } = await api<{ journey: Journey }>("/journeys", { method: "POST", body: values });
-          router.replace(`/journeys/${journey.id}`);
+          const { journey } = await api<{ journey: Journey; inviteToken: string }>("/journeys", {
+            method: "POST",
+            body: values,
+          });
+          router.replace(`/journeys/${journey.id}?created=1`);
         }}
       />
     </div>
