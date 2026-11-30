@@ -1,6 +1,6 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { OriginGuard } from './origin.guard.js';
+import { isPrivateAddress, OriginGuard } from './origin.guard.js';
 
 function guard(): OriginGuard {
   const config = { get: () => 'http://localhost:3000' } as unknown as ConfigService<never, true>;
@@ -40,7 +40,16 @@ describe('OriginGuard', () => {
 
   it('ignores x-forwarded-host on requests that did not come from the local proxy', () => {
     expect(() =>
-      guard().canActivate(context({ origin: 'https://evil.example', forwardedHost: 'evil.example', remote: '192.168.1.50' })),
+      guard().canActivate(context({ origin: 'https://evil.example', forwardedHost: 'evil.example', remote: '203.0.113.50' })),
     ).toThrow(ForbiddenException);
+  });
+
+  it('treats loopback and private network addresses as the local proxy, public ones not', () => {
+    for (const ip of ['127.0.0.1', '::1', '::ffff:127.0.0.1', '172.18.0.4', '10.1.2.3', '192.168.1.9', 'fd12:3456::1']) {
+      expect(isPrivateAddress(ip)).toBe(true);
+    }
+    for (const ip of ['8.8.8.8', '172.32.0.1', '203.0.113.5', '2001:db8::1']) {
+      expect(isPrivateAddress(ip)).toBe(false);
+    }
   });
 });

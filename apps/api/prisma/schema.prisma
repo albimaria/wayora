@@ -4,9 +4,12 @@
 // phases as separate migrations.
 
 generator client {
-  provider     = "prisma-client"
-  output       = "../src/generated/prisma"
-  moduleFormat = "esm"
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  // Explicit, so the generated imports work everywhere (e.g. Docker builds that
+  // generate the client before tsconfig.json is available).
+  importFileExtension = "js"
 }
 
 datasource db {

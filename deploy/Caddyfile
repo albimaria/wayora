@@ -1,0 +1,21 @@
+# HTTPS for WAYORA. Caddy gets and renews the certificate automatically
+# (Let's Encrypt) for the domain in DOMAIN.
+{$DOMAIN} {
+	# Don't compress live updates (Server-Sent Events) so they arrive immediately.
+	@compressible not path_regexp stream ^/api/v1/journeys/[^/]+/stream$
+	encode @compressible zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(self)"
+		-Server
+		-X-Powered-By
+	}
+
+	reverse_proxy web:3000 {
+		# Pass live updates straight through.
+		flush_interval -1
+	}
+}

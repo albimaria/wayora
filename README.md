@@ -59,6 +59,21 @@ Before hosting WAYORA publicly:
 4. **Always-on API.** Live updates and reminders need a process that doesn't sleep.
 5. **Database backups** and `pnpm db:deploy` for migrations (never `migrate reset`).
 
+## Deploying (one free server)
+
+WAYORA runs as one Docker Compose stack on a single small Ubuntu server: Caddy (automatic HTTPS) → website → API → MySQL. Only ports 80/443 are public. Files are in [deploy/](deploy/).
+
+1. Create an Ubuntu 22.04/24.04 server (e.g. an Oracle Cloud Always Free VM) and allow inbound TCP 80 and 443 in its cloud firewall.
+2. Point a domain (e.g. a free DuckDNS subdomain) at the server's public IP.
+3. Run the one-time setup on the server: `bash deploy/server-setup.sh` (Docker, 2 GB swap, firewall).
+4. On your computer, create production secrets (never committed): `node deploy/make-env.mjs --domain your.domain`
+5. Deploy (builds images locally, uploads them over SSH, starts the stack, waits for HTTPS):
+   `bash deploy/deploy.sh ubuntu@SERVER_IP linux/amd64 ~/.ssh/wayora_server` (use `linux/arm64` for ARM servers)
+
+Re-run step 5 to update. The database lives in the `wayora-mysql-data` volume on the server; never run `docker compose down -v` there.
+
+A production smoke test can run locally with `deploy/docker-compose.smoke.yml` (in-memory database, local HTTPS on port 8443).
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs lint, typecheck, unit and HTTP tests and both production builds on every push to `main` and on pull requests. It needs no database or secrets.

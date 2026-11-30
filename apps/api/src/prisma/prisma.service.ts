@@ -10,7 +10,6 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
 
   constructor(config: ConfigService<WayoraEnv, true>) {
     const url = new URL(config.get('DATABASE_URL', { infer: true }));
-    const isProduction = config.get('NODE_ENV', { infer: true }) === 'production';
     const useTls = config.get('DATABASE_SSL', { infer: true });
 
     super({
@@ -24,8 +23,10 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         acquireTimeout: 5000,
         // Hosted databases: encrypted connection with certificate checks (DATABASE_SSL=true).
         ...(useTls && { ssl: { rejectUnauthorized: true } }),
-        // MySQL 8's default auth needs this on unencrypted local connections only.
-        allowPublicKeyRetrieval: !useTls && !isProduction,
+        // MySQL 8's default auth needs this on unencrypted connections. Only use those on a
+        // private network (local Docker, or the database container next to the API in
+        // production); databases reached over the internet must use DATABASE_SSL=true.
+        allowPublicKeyRetrieval: !useTls,
       }),
     });
   }
