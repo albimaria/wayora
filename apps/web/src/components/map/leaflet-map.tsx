@@ -9,7 +9,7 @@ export interface LatLng {
   lng: number;
 }
 
-export type MarkerKind = "pickup" | "origin" | "traveller";
+export type MarkerKind = "pickup" | "origin" | "traveller" | "checkpoint";
 
 export interface MapMarker extends LatLng {
   id: string;
@@ -36,6 +36,7 @@ const STYLES: Record<MarkerKind, L.CircleMarkerOptions> = {
   pickup: { radius: 9, color: "#ffffff", weight: 3, fillColor: "#14B8A6", fillOpacity: 1 },
   origin: { radius: 7, color: "#ffffff", weight: 3, fillColor: "#102D35", fillOpacity: 1 },
   traveller: { radius: 10, color: "#102D35", weight: 3, fillColor: "#5EEAD4", fillOpacity: 1 },
+  checkpoint: { radius: 6, color: "#102D35", weight: 2, fillColor: "#ffffff", fillOpacity: 1 },
 };
 
 /**

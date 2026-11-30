@@ -11,6 +11,8 @@ export interface PushPayload {
   /** Page to open when the notification is tapped (same-origin path). */
   url: string;
   tag?: string;
+  /** How long the push service should keep trying to deliver it (default 10 minutes). */
+  ttlSeconds?: number;
 }
 
 export interface SubscriptionInput {
@@ -40,15 +42,28 @@ export class PushService {
   }
 
   /** Saves the traveller's browser subscription for this journey (re-subscribing replaces it). */
-  async subscribeTraveller(journeyId: string, input: SubscriptionInput): Promise<void> {
+  subscribeTraveller(journeyId: string, input: SubscriptionInput): Promise<void> {
+    return this.save({ journeyId, userId: null }, input);
+  }
+
+  /** Saves a signed-in user's browser subscription (e.g. the owner, for "time to leave"). */
+  subscribeUser(userId: string, input: SubscriptionInput): Promise<void> {
+    return this.save({ userId, journeyId: null }, input);
+  }
+
+  /** Sends to every browser the traveller subscribed for this journey. Returns how many accepted it. */
+  async sendToTraveller(journeyId: string, payload: PushPayload): Promise<number> {
+    return this.deliver(await this.prisma.pushSubscription.findMany({ where: { journeyId } }), payload);
+  }
+
+  /** Sends to every browser where this user turned on notifications. */
+  async sendToUser(userId: string, payload: PushPayload): Promise<number> {
+    return this.deliver(await this.prisma.pushSubscription.findMany({ where: { userId } }), payload);
+  }
+
+  private async save(owner: { userId: string | null; journeyId: string | null }, input: SubscriptionInput): Promise<void> {
     const endpointHash = createHash('sha256').update(input.endpoint).digest('hex');
-    const data = {
-      journeyId,
-      userId: null,
-      endpoint: input.endpoint,
-      p256dh: input.keys.p256dh,
-      auth: input.keys.auth,
-    };
+    const data = { ...owner, endpoint: input.endpoint, p256dh: input.keys.p256dh, auth: input.keys.auth };
     await this.prisma.pushSubscription.upsert({
       where: { endpointHash },
       create: { ...data, endpointHash },
@@ -56,16 +71,18 @@ export class PushService {
     });
   }
 
-  /** Sends to every browser the traveller subscribed for this journey. Returns how many accepted it. */
-  async sendToTraveller(journeyId: string, payload: PushPayload): Promise<number> {
-    const subscriptions = await this.prisma.pushSubscription.findMany({ where: { journeyId } });
+  private async deliver(
+    subscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[],
+    payload: PushPayload,
+  ): Promise<number> {
+    const { ttlSeconds = 10 * 60, ...message } = payload;
     let delivered = 0;
     for (const sub of subscriptions) {
       const target: WebPushSubscription = { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } };
       try {
-        await sendNotification(target, JSON.stringify(payload), {
+        await sendNotification(target, JSON.stringify(message), {
           vapidDetails: this.vapid,
-          TTL: 10 * 60, // a location request older than 10 minutes is no longer useful
+          TTL: ttlSeconds,
           urgency: 'high',
           timeout: 10_000,
         });

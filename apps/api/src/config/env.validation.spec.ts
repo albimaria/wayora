@@ -15,6 +15,7 @@ describe('validateEnv', () => {
       NODE_ENV: 'development',
       PORT: 4000,
       WEB_ORIGIN: 'http://localhost:3000',
+      ORS_API_KEY: '',
       ...valid,
     });
   });

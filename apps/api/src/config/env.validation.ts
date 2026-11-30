@@ -8,6 +8,8 @@ export interface WayoraEnv {
   VAPID_PUBLIC_KEY: string;
   VAPID_PRIVATE_KEY: string;
   VAPID_SUBJECT: string;
+  /** Optional OpenRouteService key; empty means use the built-in estimate. */
+  ORS_API_KEY: string;
 }
 
 /**
@@ -68,6 +70,7 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     VAPID_PUBLIC_KEY: vapidPublic,
     VAPID_PRIVATE_KEY: vapidPrivate,
     VAPID_SUBJECT: vapidSubject,
+    ORS_API_KEY: readString(raw.ORS_API_KEY, ''),
   };
 }
 

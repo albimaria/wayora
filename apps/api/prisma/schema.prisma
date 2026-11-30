@@ -91,8 +91,21 @@ model Journey {
   lastAccuracyM      Float?
   lastSeenAt         DateTime? @db.DateTime(3)
   distanceRemainingM Int?
+  /// Traveller's travel time to the pickup point, measured at etaUpdatedAt.
   etaSeconds         Int?
   etaUpdatedAt       DateTime? @db.DateTime(3)
+  /// "ROUTE" (road routing service) or "ESTIMATE" (distance and speed only).
+  etaSource          String?   @db.VarChar(16)
+  /// When the traveller's ETA was last fetched from the routing service (rate limiting).
+  routeCheckedAt     DateTime? @db.DateTime(3)
+
+  /// Owner's travel time from origin to the pickup point (for "time to leave").
+  ownerTravelSeconds  Int?
+  ownerTravelSource   String?   @db.VarChar(16)
+  /// Minutes the owner wants to arrive before the traveller.
+  leaveBufferMin      Int       @default(10)
+  /// Set once the "time to leave" notification has been sent.
+  leaveReminderSentAt DateTime? @db.DateTime(3)
 
   startedAt DateTime? @db.DateTime(3)
   arrivedAt DateTime? @db.DateTime(3)
@@ -105,8 +118,26 @@ model Journey {
   locationPoints    LocationPoint[]
   pushSubscriptions PushSubscription[]
   locationRequests  LocationRequest[]
+  checkpoints       Checkpoint[]
 
   @@index([ownerId, status])
+}
+
+/// A place on the route (e.g. a town) the owner wants to be told about.
+model Checkpoint {
+  id        String    @id @default(cuid()) @db.VarChar(32)
+  journeyId String    @db.VarChar(32)
+  label     String    @db.VarChar(120)
+  lat       Float
+  lng       Float
+  radiusM   Int       @default(1500)
+  /// When the traveller reached or passed it.
+  reachedAt DateTime? @db.DateTime(3)
+  createdAt DateTime  @default(now()) @db.DateTime(3)
+
+  journey Journey @relation(fields: [journeyId], references: [id], onDelete: Cascade)
+
+  @@index([journeyId])
 }
 
 /// A browser's Web Push subscription: either a signed-in user's browser, or the

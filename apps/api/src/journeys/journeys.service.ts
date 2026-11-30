@@ -1,16 +1,21 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { haversineMeters } from '../common/geo.js';
 import {
   JourneyStatus,
   LocationRequestChannel,
+  type Checkpoint,
   type Journey,
   type Prisma,
 } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PushService } from '../push/push.service.js';
+import { RoutingService } from '../routing/routing.service.js';
+import { DEFAULT_OWNER_SPEED_MPS, estimateTravelSeconds, leavePlan } from './eta.js';
 import { JourneyEventsService } from './journey-events.service.js';
 import { JourneyLinksService } from './journey-links.service.js';
 import {
   titleForPickup,
+  type CreateCheckpointInput,
   type CreateJourneyInput,
   type ListJourneysQuery,
   type UpdateJourneyInput,
@@ -22,6 +27,20 @@ export const ACTIVE_STATUSES: JourneyStatus[] = [
   JourneyStatus.PAUSED,
 ];
 export const FINISHED_STATUSES: JourneyStatus[] = [JourneyStatus.ARRIVED, JourneyStatus.ENDED];
+export const MAX_CHECKPOINTS = 10;
+
+/** Load checkpoints with every journey that is turned into a view. */
+export const journeyInclude = { checkpoints: { orderBy: { createdAt: 'asc' } } } as const;
+export type JourneyWithCheckpoints = Journey & { checkpoints: Checkpoint[] };
+
+export interface CheckpointView {
+  id: string;
+  label: string;
+  lat: number;
+  lng: number;
+  radiusM: number;
+  reachedAt: Date | null;
+}
 
 export interface JourneyView {
   id: string;
@@ -34,13 +53,24 @@ export interface JourneyView {
   lastPosition: { lat: number; lng: number; accuracyM: number | null; seenAt: Date } | null;
   distanceRemainingM: number | null;
   etaSeconds: number | null;
+  etaUpdatedAt: Date | null;
+  /** "ROUTE": road routing service; "ESTIMATE": WAYORA's distance/speed estimate. */
+  etaSource: string | null;
+  expectedArrivalAt: Date | null;
+  ownerTravelSeconds: number | null;
+  ownerTravelSource: string | null;
+  leaveBufferMin: number;
+  leaveAt: Date | null;
+  leaveReminderSentAt: Date | null;
+  checkpoints: CheckpointView[];
   startedAt: Date | null;
   arrivedAt: Date | null;
   endedAt: Date | null;
   createdAt: Date;
 }
 
-export function toJourneyView(j: Journey): JourneyView {
+export function toJourneyView(j: JourneyWithCheckpoints): JourneyView {
+  const plan = leavePlan(j);
   return {
     id: j.id,
     title: j.title,
@@ -58,6 +88,22 @@ export function toJourneyView(j: Journey): JourneyView {
         : null,
     distanceRemainingM: j.distanceRemainingM,
     etaSeconds: j.etaSeconds,
+    etaUpdatedAt: j.etaUpdatedAt,
+    etaSource: j.etaSource,
+    expectedArrivalAt: j.status === JourneyStatus.ARRIVED ? j.arrivedAt : plan.expectedArrivalAt,
+    ownerTravelSeconds: j.ownerTravelSeconds,
+    ownerTravelSource: j.ownerTravelSource,
+    leaveBufferMin: j.leaveBufferMin,
+    leaveAt: FINISHED_STATUSES.includes(j.status) ? null : plan.leaveAt,
+    leaveReminderSentAt: j.leaveReminderSentAt,
+    checkpoints: j.checkpoints.map((c) => ({
+      id: c.id,
+      label: c.label,
+      lat: c.lat,
+      lng: c.lng,
+      radiusM: c.radiusM,
+      reachedAt: c.reachedAt,
+    })),
     startedAt: j.startedAt,
     arrivedAt: j.arrivedAt,
     endedAt: j.endedAt,
@@ -77,10 +123,12 @@ export class JourneysService {
     private readonly links: JourneyLinksService,
     private readonly events: JourneyEventsService,
     private readonly push: PushService,
+    private readonly routing: RoutingService,
   ) {}
 
   async create(ownerId: string, input: CreateJourneyInput): Promise<{ journey: JourneyView; inviteToken: string }> {
     const { destination, origin } = input;
+    const ownerTravel = origin ? await this.ownerTravel(origin, destination) : null;
     return this.prisma.$transaction(async (tx) => {
       if (input.saveDestination) {
         await tx.destination.create({
@@ -98,8 +146,12 @@ export class JourneysService {
           originLabel: origin?.label ?? null,
           originLat: origin?.lat ?? null,
           originLng: origin?.lng ?? null,
+          ownerTravelSeconds: ownerTravel?.seconds ?? null,
+          ownerTravelSource: ownerTravel?.source ?? null,
           arrivalRadiusM: input.arrivalRadiusM,
+          leaveBufferMin: input.leaveBufferMin,
         },
+        include: journeyInclude,
       });
       const inviteToken = await this.links.createTravellerLink(journey.id, tx);
       return { journey: toJourneyView(journey), inviteToken };
@@ -110,7 +162,12 @@ export class JourneysService {
     const where: Prisma.JourneyWhereInput = { ownerId };
     if (scope === 'active') where.status = { in: ACTIVE_STATUSES };
     if (scope === 'past') where.status = { in: FINISHED_STATUSES };
-    const rows = await this.prisma.journey.findMany({ where, orderBy: { createdAt: 'desc' }, take: 100 });
+    const rows = await this.prisma.journey.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+      include: journeyInclude,
+    });
     return rows.map(toJourneyView);
   }
 
@@ -127,6 +184,7 @@ export class JourneysService {
       title: input.title,
       travellerName: input.travellerName,
       arrivalRadiusM: input.arrivalRadiusM,
+      leaveBufferMin: input.leaveBufferMin,
     };
     if (input.destination) {
       data.destinationLabel = input.destination.label;
@@ -135,13 +193,31 @@ export class JourneysService {
       if (!input.title && journey.title === titleForPickup(journey.destinationLabel)) {
         data.title = titleForPickup(input.destination.label); // keep the automatic name in sync
       }
+      // The traveller's ETA was for the old pickup point; recalculate on their next update.
+      data.etaSeconds = null;
+      data.etaUpdatedAt = null;
+      data.etaSource = null;
+      data.routeCheckedAt = null;
     }
     if (input.origin !== undefined) {
       data.originLabel = input.origin?.label ?? null;
       data.originLat = input.origin?.lat ?? null;
       data.originLng = input.origin?.lng ?? null;
     }
-    const updated = toJourneyView(await this.prisma.journey.update({ where: { id }, data }));
+    const newOrigin = input.origin === undefined ? this.originOf(journey) : input.origin;
+    if (input.origin !== undefined || input.destination) {
+      const pickup = input.destination ?? { lat: journey.destinationLat, lng: journey.destinationLng };
+      const travel = newOrigin ? await this.ownerTravel(newOrigin, pickup) : null;
+      data.ownerTravelSeconds = travel?.seconds ?? null;
+      data.ownerTravelSource = travel?.source ?? null;
+    }
+    // A changed plan deserves a fresh "time to leave" reminder.
+    if (input.origin !== undefined || input.destination || input.leaveBufferMin !== undefined) {
+      data.leaveReminderSentAt = null;
+    }
+    const updated = toJourneyView(
+      await this.prisma.journey.update({ where: { id }, data, include: journeyInclude }),
+    );
     this.events.publish(updated);
     return updated;
   }
@@ -153,16 +229,42 @@ export class JourneysService {
       await this.prisma.journey.update({
         where: { id },
         data: { status: JourneyStatus.ENDED, endedAt: new Date() },
+        include: journeyInclude,
       }),
     );
     this.events.publish(updated);
     return updated;
   }
 
-  /** Deletes the journey with its links, location history and subscriptions. */
+  /** Deletes the journey with its links, checkpoints, location history and subscriptions. */
   async remove(ownerId: string, id: string): Promise<void> {
     const { count } = await this.prisma.journey.deleteMany({ where: { id, ownerId } });
     if (count === 0) throw new NotFoundException('Journey not found');
+  }
+
+  async addCheckpoint(ownerId: string, id: string, input: CreateCheckpointInput): Promise<JourneyView> {
+    const journey = await this.findOwned(ownerId, id);
+    if (FINISHED_STATUSES.includes(journey.status)) throw new ConflictException('This journey has finished');
+    if (journey.checkpoints.length >= MAX_CHECKPOINTS) {
+      throw new BadRequestException(`A journey can have up to ${MAX_CHECKPOINTS} checkpoints.`);
+    }
+    const pickup = { lat: journey.destinationLat, lng: journey.destinationLng };
+    if (haversineMeters(input, pickup) <= journey.arrivalRadiusM) {
+      throw new BadRequestException('That spot is inside the arrival zone. Choose a place along the way.');
+    }
+    await this.prisma.checkpoint.create({ data: { journeyId: id, ...input } });
+    const updated = toJourneyView(await this.findOwned(ownerId, id));
+    this.events.publish(updated);
+    return updated;
+  }
+
+  async removeCheckpoint(ownerId: string, id: string, checkpointId: string): Promise<JourneyView> {
+    await this.findOwned(ownerId, id);
+    const { count } = await this.prisma.checkpoint.deleteMany({ where: { id: checkpointId, journeyId: id } });
+    if (count === 0) throw new NotFoundException('Checkpoint not found');
+    const updated = toJourneyView(await this.findOwned(ownerId, id));
+    this.events.publish(updated);
+    return updated;
   }
 
   async inviteToken(ownerId: string, id: string, regenerate = false): Promise<string> {
@@ -205,9 +307,25 @@ export class JourneysService {
     return toJourneyView(await this.findOwned(ownerId, id));
   }
 
-  private async findOwned(ownerId: string, id: string): Promise<Journey> {
+  /** The owner's own trip to the pickup point: by road if available, otherwise estimated. */
+  private async ownerTravel(
+    from: { lat: number; lng: number },
+    to: { lat: number; lng: number },
+  ): Promise<{ seconds: number; source: 'ROUTE' | 'ESTIMATE' }> {
+    const route = await this.routing.route(from, to);
+    if (route) return { seconds: route.seconds, source: 'ROUTE' };
+    return { seconds: estimateTravelSeconds(haversineMeters(from, to), DEFAULT_OWNER_SPEED_MPS), source: 'ESTIMATE' };
+  }
+
+  private originOf(journey: Journey): { lat: number; lng: number } | null {
+    return journey.originLat !== null && journey.originLng !== null
+      ? { lat: journey.originLat, lng: journey.originLng }
+      : null;
+  }
+
+  private async findOwned(ownerId: string, id: string): Promise<JourneyWithCheckpoints> {
     // Another user's journey looks exactly like a missing one.
-    const journey = await this.prisma.journey.findFirst({ where: { id, ownerId } });
+    const journey = await this.prisma.journey.findFirst({ where: { id, ownerId }, include: journeyInclude });
     if (!journey) throw new NotFoundException('Journey not found');
     return journey;
   }

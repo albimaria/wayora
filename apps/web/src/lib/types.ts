@@ -25,6 +25,12 @@ export interface PlaceResult extends Place {
   kind: string;
 }
 
+export interface Checkpoint extends Place {
+  id: string;
+  radiusM: number;
+  reachedAt: string | null;
+}
+
 export type JourneyStatus = "WAITING_FOR_TRAVELLER" | "ACTIVE" | "PAUSED" | "ARRIVED" | "ENDED";
 
 export interface Journey {
@@ -40,6 +46,17 @@ export interface Journey {
   lastPosition: { lat: number; lng: number; accuracyM: number | null; seenAt: string } | null;
   distanceRemainingM: number | null;
   etaSeconds: number | null;
+  etaUpdatedAt: string | null;
+  /** "ROUTE" = road routing service, "ESTIMATE" = distance and recent speed. */
+  etaSource: "ROUTE" | "ESTIMATE" | null;
+  expectedArrivalAt: string | null;
+  ownerTravelSeconds: number | null;
+  ownerTravelSource: "ROUTE" | "ESTIMATE" | null;
+  leaveBufferMin: number;
+  /** When the owner should leave to be at the pickup point leaveBufferMin early. */
+  leaveAt: string | null;
+  leaveReminderSentAt: string | null;
+  checkpoints: Checkpoint[];
   startedAt: string | null;
   arrivedAt: string | null;
   endedAt: string | null;

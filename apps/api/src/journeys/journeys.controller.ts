@@ -30,9 +30,11 @@ import { CurrentUser, type AuthUser } from '../auth/current-user.decorator.js';
 import { idSchema } from '../common/schemas.js';
 import { JourneyEventsService } from './journey-events.service.js';
 import {
+  createCheckpointSchema,
   createJourneySchema,
   listJourneysSchema,
   updateJourneySchema,
+  type CreateCheckpointInput,
   type CreateJourneyInput,
   type ListJourneysQuery,
   type UpdateJourneyInput,
@@ -129,6 +131,25 @@ export class JourneysController {
     @Param('id', { schema: idSchema }) id: string,
   ): Promise<LocationRequestResult> {
     return this.journeys.requestLocation(user.userId, id);
+  }
+
+  /** Add a place on the route (e.g. a town) to be told when the traveller passes it. */
+  @Post(':id/checkpoints')
+  async addCheckpoint(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: idSchema }) id: string,
+    @Body({ schema: createCheckpointSchema }) body: CreateCheckpointInput,
+  ): Promise<{ journey: JourneyView }> {
+    return { journey: await this.journeys.addCheckpoint(user.userId, id, body) };
+  }
+
+  @Delete(':id/checkpoints/:checkpointId')
+  async removeCheckpoint(
+    @CurrentUser() user: AuthUser,
+    @Param('id', { schema: idSchema }) id: string,
+    @Param('checkpointId', { schema: idSchema }) checkpointId: string,
+  ): Promise<{ journey: JourneyView }> {
+    return { journey: await this.journeys.removeCheckpoint(user.userId, id, checkpointId) };
   }
 
   @Patch(':id')
