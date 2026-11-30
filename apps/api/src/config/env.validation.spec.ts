@@ -16,6 +16,9 @@ describe('validateEnv', () => {
       PORT: 4000,
       WEB_ORIGIN: 'http://localhost:3000',
       ORS_API_KEY: '',
+      LOCATION_RETENTION_DAYS: 30,
+      DATABASE_SSL: false,
+      TRUST_PROXY: 'loopback',
       ...valid,
     });
   });
@@ -39,5 +42,14 @@ describe('validateEnv', () => {
   it('rejects invalid VAPID settings', () => {
     expect(() => validateEnv({ ...valid, VAPID_PUBLIC_KEY: 'abc' })).toThrow(/VAPID/);
     expect(() => validateEnv({ ...valid, VAPID_SUBJECT: 'me@example.com' })).toThrow(/VAPID_SUBJECT/);
+  });
+
+  it('validates retention days and DATABASE_SSL', () => {
+    expect(validateEnv({ ...valid, LOCATION_RETENTION_DAYS: '7', DATABASE_SSL: 'TRUE' })).toMatchObject({
+      LOCATION_RETENTION_DAYS: 7,
+      DATABASE_SSL: true,
+    });
+    expect(() => validateEnv({ ...valid, LOCATION_RETENTION_DAYS: '0' })).toThrow(/LOCATION_RETENTION_DAYS/);
+    expect(() => validateEnv({ ...valid, DATABASE_SSL: 'yes' })).toThrow(/DATABASE_SSL/);
   });
 });

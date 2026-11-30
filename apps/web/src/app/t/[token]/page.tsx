@@ -411,6 +411,11 @@ function TravellerPage() {
           <li>• It stops automatically when you arrive. You can stop any time.</li>
           <li>• No app or account needed. Keep this page open while travelling.</li>
         </ul>
+        <p className="mt-3 text-xs text-muted">
+          <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-foreground">
+            How WAYORA handles your location
+          </a>
+        </p>
 
         {error && (
           <p className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">

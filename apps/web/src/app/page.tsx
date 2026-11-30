@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { ApiStatus } from "@/components/api-status";
 import { Logo } from "@/components/brand/logo";
 import { buttonClass, ButtonLink } from "@/components/ui/button";
@@ -126,7 +127,12 @@ export default function Home() {
 
       <footer className="border-t border-border bg-surface">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-6 py-6 text-sm text-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>WAYORA · Every journey. One step ahead.</span>
+          <span>
+            WAYORA · Every journey. One step ahead. ·{" "}
+            <Link href="/privacy" className="hover:text-foreground hover:underline">
+              Privacy
+            </Link>
+          </span>
           <ApiStatus />
         </div>
       </footer>

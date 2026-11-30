@@ -51,7 +51,14 @@ export default function SignupPage() {
           Start Tracking
         </Button>
       </form>
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-4 text-center text-xs text-muted">
+        By creating an account you agree to how WAYORA handles data, described in the{" "}
+        <Link href="/privacy" className="underline hover:text-foreground">
+          privacy notice
+        </Link>
+        .
+      </p>
+      <p className="mt-4 text-center text-sm text-muted">
         Already have an account?{" "}
         <Link href="/login" className="font-medium text-accent hover:underline">
           Sign in

@@ -28,6 +28,16 @@ export interface LeafletMapProps {
   className?: string;
 }
 
+/**
+ * Map tiles. Defaults to OpenStreetMap's public servers, which are for light use
+ * only; set NEXT_PUBLIC_MAP_TILE_URL / NEXT_PUBLIC_MAP_ATTRIBUTION to a tile
+ * provider's free tier before a public launch.
+ */
+const TILE_URL = process.env.NEXT_PUBLIC_MAP_TILE_URL || "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const TILE_ATTRIBUTION =
+  process.env.NEXT_PUBLIC_MAP_ATTRIBUTION ||
+  '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
 const DEFAULT_CENTER: L.LatLngTuple = [20.59, 78.96]; // India
 const DEFAULT_ZOOM = 5;
 const SINGLE_MARKER_ZOOM = 15;
@@ -59,10 +69,7 @@ export default function LeafletMap({ markers = [], circle, onPick, fitKey, class
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
     const map = L.map(containerRef.current);
-    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    }).addTo(map);
+    L.tileLayer(TILE_URL, { maxZoom: 19, attribution: TILE_ATTRIBUTION }).addTo(map);
     map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
     map.on("click", (event: L.LeafletMouseEvent) => {
       onPickRef.current?.({ lat: event.latlng.lat, lng: event.latlng.lng });

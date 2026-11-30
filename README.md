@@ -6,14 +6,19 @@ WAYORA is a smart journey tracking and arrival notification website. When someon
 
 > Know when they arrive. Not just where they are.
 
-## Planned features
+## Features
 
-- **Live Journey Tracking**: the traveller shares their location from the browser; no app install.
-- **Smart ETA**: distance and arrival time to your chosen destination.
-- **Custom Destinations**: measure against a bus stand or station, not only your location.
-- **Journey Checkpoints**: get alerted when the traveller passes a town on the route.
-- **Arrival Alerts** and **Smart Departure Reminder**: know when they've arrived and when to leave.
-- **Journey Sharing**: invite the traveller with a secure link, e.g. over WhatsApp.
+- **Journey Sharing**: create a journey (pickup point + where you start from) and send the traveller a secure link, e.g. over WhatsApp. No app or account for them.
+- **Live Journey Tracking**: the traveller's "Travel Mode" page shares their location; you see it live on a map.
+- **Smart ETA**: "arrives in about 1 h 20 min". Road travel time from OpenRouteService when `ORS_API_KEY` is set, otherwise an estimate from distance and their recent average speed.
+- **Smart Departure Reminder**: "Leave by 6:15 pm" = their arrival − your travel time − your buffer, with a notification when it's time.
+- **Journey Checkpoints**: get notified when they reach or pass a town on the route.
+- **Arrival Alerts**: a notification when they reach the pickup point, when they stop sharing, and when their location goes quiet for 10 minutes.
+- **Request location**: one tap sends them a "share your location" notification, with a WhatsApp fallback.
+- **Custom Destinations**: place search, saved places, map picker.
+- **Account & privacy**: change name and password, delete account, automatic deletion of old location history, a [privacy notice](apps/web/src/app/privacy/page.tsx).
+
+Notifications work in Chrome on Android and desktop. iPhone is not supported yet.
 
 WAYORA is a website only. Browsers stop sharing location when the traveller's phone is locked or the tab is in the background, so WAYORA is designed to handle gaps honestly (last seen time, estimated position, "tap to resume" requests).
 
@@ -22,7 +27,9 @@ WAYORA is a website only. Browsers stop sharing location when the traveller's ph
 - **Phase 0 (done):** project foundation, branding, isolated dev database.
 - **Phase 1 (done):** accounts (sign up, sign in, sign out, delete account), saved places, and journeys (create, view, edit, end, delete) with a map picker.
 - **Phase 2 (done):** simplified journey form (pickup point + where you are now) with place search, traveller invite links (WhatsApp / copy / share), the traveller's Travel Mode page, live updates, distance to pickup, arrival detection, and "Request location" via browser notifications with a WhatsApp fallback.
-- **Next:** travel time (ETA) and the "time to leave" reminder.
+- **Phase 3 (done):** travel time (ETA), smart departure reminder, journey checkpoints.
+- **Phase 4 (done):** arrival / stopped / no-update alerts, account page, change password, privacy notice and data retention, production settings, CI.
+- **Next:** testing on real phones, then hosting (see the production checklist below).
 
 ## Testing with a real phone
 
@@ -32,11 +39,29 @@ Browsers only allow location sharing on `https://` pages (or `localhost` on the 
 cloudflared tunnel --url http://localhost:3000
 ```
 
-Open WAYORA on the `https://….trycloudflare.com` address it prints and create the journey from there, so invite links use that address. Add the address to `WEB_ORIGIN` in `apps/api/.env` (comma-separated), then restart the API.
+Open WAYORA on the `https://….trycloudflare.com` address it prints and create the journey from there, so invite links use that address. Serve a production build for this (`pnpm --filter @wayora/web build` then `pnpm --filter @wayora/web exec next start --port 3001`, and point the tunnel at port 3001) so development tools are never exposed. The tunnel address changes each time it restarts.
 
 ## Maps
 
 Maps use [Leaflet](https://leafletjs.com) with free OpenStreetMap tiles; no API key is needed. OpenStreetMap's public tile servers are meant for light use only, so before a public launch, WAYORA should switch to a tile provider with a free tier.
+
+## Background work
+
+The API runs a 1-minute monitor (`JourneyMonitorService`) for "time to leave" reminders and "no update" alerts, and a privacy cleanup every 6 hours that removes location history of finished journeys older than `LOCATION_RETENTION_DAYS` (default 30) and old signed-out sessions. The API therefore has to run continuously (one instance).
+
+## Production checklist
+
+Before hosting WAYORA publicly:
+
+1. **HTTPS everywhere.** Browsers only share location on `https://` pages.
+2. **API settings** (`apps/api/.env` on the server): `NODE_ENV=production` (secure cookies, no Swagger), `WEB_ORIGIN` = the website's address, `DATABASE_SSL=true` for a hosted MySQL, `TRUST_PROXY` = number of proxies in front of the API, a real contact in `VAPID_SUBJECT`, new random secrets (run `pnpm setup:env` on the server), optional `ORS_API_KEY`.
+3. **Website settings:** `API_ORIGIN` = the API's internal address; `NEXT_PUBLIC_MAP_TILE_URL` / `NEXT_PUBLIC_MAP_ATTRIBUTION` for a tile provider's free tier.
+4. **Always-on API.** Live updates and reminders need a process that doesn't sleep.
+5. **Database backups** and `pnpm db:deploy` for migrations (never `migrate reset`).
+
+## Continuous integration
+
+`.github/workflows/ci.yml` runs lint, typecheck, unit and HTTP tests and both production builds on every push to `main` and on pull requests. It needs no database or secrets.
 
 ## Project structure
 

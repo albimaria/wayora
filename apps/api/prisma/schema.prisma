@@ -106,6 +106,8 @@ model Journey {
   leaveBufferMin      Int       @default(10)
   /// Set once the "time to leave" notification has been sent.
   leaveReminderSentAt DateTime? @db.DateTime(3)
+  /// Set when the owner was told the traveller's location has gone quiet; cleared by the next update.
+  staleAlertSentAt    DateTime? @db.DateTime(3)
 
   startedAt DateTime? @db.DateTime(3)
   arrivedAt DateTime? @db.DateTime(3)

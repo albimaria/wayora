@@ -10,6 +10,7 @@ import { Button } from "./ui/button";
 const NAV = [
   { href: "/dashboard", label: "Journeys", match: ["/dashboard", "/journeys"] },
   { href: "/places", label: "Places", match: ["/places"] },
+  { href: "/account", label: "Account", match: ["/account"] },
 ];
 
 export function AppShell({ children }: { children: ReactNode }) {

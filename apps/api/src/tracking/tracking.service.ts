@@ -156,6 +156,7 @@ export class TrackingService {
           lastSeenAt: latest.at,
           distanceRemainingM: distance,
           ...eta,
+          staleAlertSentAt: null, // a fresh location re-arms the "no update" alert
           status: arrived ? JourneyStatus.ARRIVED : JourneyStatus.ACTIVE,
           startedAt: journey.startedAt ?? new Date(),
           ...(arrived && { arrivedAt: new Date() }),
@@ -167,6 +168,7 @@ export class TrackingService {
     if (isNewer) {
       this.events.publish(toJourneyView(updated));
       await this.notifyCheckpoints(updated, newlyReached.map((c) => c.label));
+      if (arrived) await this.notifyArrived(updated);
       await this.reminders.check(updated);
     }
     return { status: updated.status, distanceRemainingM: updated.distanceRemainingM };
@@ -184,6 +186,15 @@ export class TrackingService {
       include: journeyInclude,
     });
     this.events.publish(toJourneyView(updated));
+    if (journey.status !== JourneyStatus.PAUSED) {
+      await this.push.sendToUser(updated.ownerId, {
+        title: `${updated.travellerName ?? 'Your traveller'} stopped sharing their location`,
+        body: `Last seen ${updated.distanceRemainingM !== null ? `about ${Math.round(updated.distanceRemainingM / 1000)} km` : 'some distance'} from ${updated.destinationLabel}. Tap to ask for an update.`,
+        url: `/journeys/${updated.id}`,
+        tag: `wayora-paused-${updated.id}`,
+        ttlSeconds: 30 * 60,
+      });
+    }
     return { status: updated.status };
   }
 
@@ -236,6 +247,17 @@ export class TrackingService {
       etaSource: 'ESTIMATE',
       ...(routeCheckedAt && { routeCheckedAt }),
     };
+  }
+
+  /** Arrival Alert: the traveller reached the pickup point. */
+  private async notifyArrived(journey: JourneyWithCheckpoints): Promise<void> {
+    await this.push.sendToUser(journey.ownerId, {
+      title: `${journey.travellerName ?? 'Your traveller'} has arrived`,
+      body: `They reached ${journey.destinationLabel}. Location sharing has stopped.`,
+      url: `/journeys/${journey.id}`,
+      tag: `wayora-arrived-${journey.id}`,
+      ttlSeconds: 60 * 60,
+    });
   }
 
   private async notifyCheckpoints(journey: JourneyWithCheckpoints, labels: string[]): Promise<void> {

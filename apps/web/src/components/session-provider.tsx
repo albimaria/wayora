@@ -7,6 +7,7 @@ import type { User } from "@/lib/types";
 
 interface SessionContextValue {
   user: User;
+  setUser: (user: User) => void;
   signOut: () => Promise<void>;
 }
 
@@ -69,5 +70,5 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     );
   }
 
-  return <SessionContext.Provider value={{ user, signOut }}>{children}</SessionContext.Provider>;
+  return <SessionContext.Provider value={{ user, setUser, signOut }}>{children}</SessionContext.Provider>;
 }

@@ -11,9 +11,10 @@ async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
   const config = app.get<ConfigService<WayoraEnv, true>>(ConfigService);
 
-  // The website proxies /api/v1 from the same machine; trust its X-Forwarded-For
-  // so rate limits apply per visitor, not per proxy.
-  app.set('trust proxy', 'loopback');
+  // Which proxies may set X-Forwarded-For, so rate limits apply per visitor, not per proxy.
+  // Default "loopback": the website on the same machine. Set TRUST_PROXY when hosted.
+  const trustProxy = config.get('TRUST_PROXY', { infer: true });
+  app.set('trust proxy', /^d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
   app.use(helmet());
   app.enableCors({
     origin: config

@@ -6,11 +6,13 @@ import {
   HttpCode,
   NotFoundException,
   Patch,
+  Post,
   Res,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ApiCookieAuth, ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import type { Response } from 'express';
 import { z } from 'zod';
 import { clearAuthCookies } from '../auth/auth.cookies.js';
@@ -31,6 +33,14 @@ const updateMeSchema = z
       .optional(),
   })
   .strict();
+
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Enter your current password').max(128),
+  newPassword: z
+    .string()
+    .min(8, 'New password must be at least 8 characters')
+    .max(128, 'New password must be at most 128 characters'),
+});
 
 const deleteMeSchema = z.object({ password: z.string().min(1, 'Enter your password').max(128) });
 
@@ -62,6 +72,29 @@ export class UsersController {
   ): Promise<{ user: PublicUser }> {
     const user = await this.prisma.user.update({ where: { id: auth.userId }, data: body });
     return { user: toPublicUser(user) };
+  }
+
+  /** Changes the password and signs out every other device. */
+  @Post('password')
+  @HttpCode(204)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async changePassword(
+    @CurrentUser() auth: AuthUser,
+    @Body({ schema: changePasswordSchema }) body: z.infer<typeof changePasswordSchema>,
+  ): Promise<void> {
+    const user = await this.prisma.user.findUnique({ where: { id: auth.userId } });
+    if (!user) throw new NotFoundException();
+    if (!(await this.passwords.verify(user.passwordHash, body.currentPassword))) {
+      throw new UnauthorizedException('Current password is incorrect');
+    }
+    const passwordHash = await this.passwords.hash(body.newPassword);
+    await this.prisma.$transaction([
+      this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } }),
+      this.prisma.session.updateMany({
+        where: { userId: user.id, revokedAt: null, id: { not: auth.sessionId } },
+        data: { revokedAt: new Date() },
+      }),
+    ]);
   }
 
   /** Permanently deletes the account and all its journeys, places and location history. */

@@ -10,6 +10,12 @@ export interface WayoraEnv {
   VAPID_SUBJECT: string;
   /** Optional OpenRouteService key; empty means use the built-in estimate. */
   ORS_API_KEY: string;
+  /** Days to keep location history of finished journeys. */
+  LOCATION_RETENTION_DAYS: number;
+  /** Connect to MySQL over TLS (required for hosted databases). */
+  DATABASE_SSL: boolean;
+  /** Express "trust proxy" setting: which proxy hops may set X-Forwarded-For. */
+  TRUST_PROXY: string;
 }
 
 /**
@@ -56,6 +62,14 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     errors.push('VAPID_SUBJECT must start with mailto: or https://');
   }
 
+  const retentionDays = Number(raw.LOCATION_RETENTION_DAYS ?? 30);
+  if (!Number.isInteger(retentionDays) || retentionDays < 1 || retentionDays > 365) {
+    errors.push('LOCATION_RETENTION_DAYS must be a whole number of days between 1 and 365');
+  }
+
+  const databaseSsl = readString(raw.DATABASE_SSL, 'false').toLowerCase();
+  if (!['true', 'false'].includes(databaseSsl)) errors.push('DATABASE_SSL must be true or false');
+
   if (errors.length > 0) {
     throw new Error(`WAYORA API configuration is invalid:\n - ${errors.join('\n - ')}`);
   }
@@ -71,6 +85,9 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     VAPID_PRIVATE_KEY: vapidPrivate,
     VAPID_SUBJECT: vapidSubject,
     ORS_API_KEY: readString(raw.ORS_API_KEY, ''),
+    LOCATION_RETENTION_DAYS: retentionDays,
+    DATABASE_SSL: databaseSsl === 'true',
+    TRUST_PROXY: readString(raw.TRUST_PROXY, 'loopback'),
   };
 }
 
