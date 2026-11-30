@@ -19,6 +19,8 @@ describe('validateEnv', () => {
       LOCATION_RETENTION_DAYS: 30,
       DATABASE_SSL: false,
       TRUST_PROXY: 'loopback',
+      DATABASE_CA_CERT: '',
+      SIGNUP_ALLOWED_EMAILS: [],
       ...valid,
     });
   });
@@ -51,5 +53,15 @@ describe('validateEnv', () => {
     });
     expect(() => validateEnv({ ...valid, LOCATION_RETENTION_DAYS: '0' })).toThrow(/LOCATION_RETENTION_DAYS/);
     expect(() => validateEnv({ ...valid, DATABASE_SSL: 'yes' })).toThrow(/DATABASE_SSL/);
+  });
+
+  it('parses the sign-up allowlist and unescapes the CA certificate', () => {
+    const env = validateEnv({
+      ...valid,
+      SIGNUP_ALLOWED_EMAILS: ' Me@Example.com, aunt@example.com ,, ',
+      DATABASE_CA_CERT: '-----BEGIN CERTIFICATE-----\\nabc\\n-----END CERTIFICATE-----',
+    });
+    expect(env.SIGNUP_ALLOWED_EMAILS).toEqual(['me@example.com', 'aunt@example.com']);
+    expect(env.DATABASE_CA_CERT).toBe('-----BEGIN CERTIFICATE-----\nabc\n-----END CERTIFICATE-----');
   });
 });

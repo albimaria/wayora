@@ -1,0 +1,3 @@
+# WAYORA is a private app.
+User-agent: *
+Disallow: /

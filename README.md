@@ -59,6 +59,10 @@ Before hosting WAYORA publicly:
 4. **Always-on API.** Live updates and reminders need a process that doesn't sleep.
 5. **Database backups** and `pnpm db:deploy` for migrations (never `migrate reset`).
 
+## Hosting for free (private use)
+
+Anyone with the website link can sign up and use WAYORA; the site is hidden from search engines, so only people you share the link with will find it (optionally limit sign-up with `SIGNUP_ALLOWED_EMAILS`). The recommended free setup is Vercel (website) + Render (API) + Aiven (MySQL) + UptimeRobot (keeps the API awake), using `render.yaml` and `apps/web/vercel.json`. Step-by-step guide: [deploy/HOSTING.md](deploy/HOSTING.md).
+
 ## Deploying (one free server)
 
 WAYORA runs as one Docker Compose stack on a single small Ubuntu server: Caddy (automatic HTTPS) → website → API → MySQL. Only ports 80/443 are public. Files are in [deploy/](deploy/).

@@ -55,6 +55,10 @@ export default function PrivacyPage() {
         <Section title="Services WAYORA uses">
           <ul>
             <li>
+              <strong>Hosting</strong>: when WAYORA runs online, the website is served by Vercel, the server by
+              Render and the database by Aiven. They store and process the data above on WAYORA&apos;s behalf.
+            </li>
+            <li>
               <strong>OpenStreetMap</strong> map images are loaded by your browser, so their servers see your IP address.
             </li>
             <li>

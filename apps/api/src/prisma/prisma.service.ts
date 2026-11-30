@@ -11,6 +11,7 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
   constructor(config: ConfigService<WayoraEnv, true>) {
     const url = new URL(config.get('DATABASE_URL', { infer: true }));
     const useTls = config.get('DATABASE_SSL', { infer: true });
+    const caCert = config.get('DATABASE_CA_CERT', { infer: true });
 
     super({
       adapter: new PrismaMariaDb({
@@ -22,7 +23,8 @@ export class PrismaService extends PrismaClient implements OnModuleInit, OnModul
         connectionLimit: 10,
         acquireTimeout: 5000,
         // Hosted databases: encrypted connection with certificate checks (DATABASE_SSL=true).
-        ...(useTls && { ssl: { rejectUnauthorized: true } }),
+        // Providers with their own certificate authority (e.g. Aiven) need DATABASE_CA_CERT.
+        ...(useTls && { ssl: { rejectUnauthorized: true, ...(caCert && { ca: caCert }) } }),
         // MySQL 8's default auth needs this on unencrypted connections. Only use those on a
         // private network (local Docker, or the database container next to the API in
         // production); databases reached over the internet must use DATABASE_SSL=true.

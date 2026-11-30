@@ -1,4 +1,6 @@
-import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import type { WayoraEnv } from '../config/env.validation.js';
 import { Prisma, type User } from '../generated/prisma/client.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toPublicUser, type PublicUser } from '../common/public-user.js';
@@ -30,13 +32,30 @@ const SESSION_EXPIRED = 'Your session has expired. Please sign in again.';
 export class AuthService {
   private readonly logger = new Logger(AuthService.name);
 
+  private readonly allowedEmails: Set<string>;
+  private readonly signupsOpen: boolean;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly passwords: PasswordService,
     private readonly tokens: TokenService,
-  ) {}
+    config: ConfigService<WayoraEnv, true>,
+  ) {
+    const allowed = config.get('SIGNUP_ALLOWED_EMAILS', { infer: true });
+    this.allowedEmails = new Set(allowed);
+    // Anyone with the website link can sign up. Optionally restrict to listed emails.
+    this.signupsOpen = allowed.length === 0;
+  }
+
+  /** Whether this email may create an account (everyone, unless SIGNUP_ALLOWED_EMAILS lists specific emails). */
+  canSignUp(email: string): boolean {
+    return this.signupsOpen || this.allowedEmails.has(email.trim().toLowerCase());
+  }
 
   async register(input: RegisterInput, meta: RequestMeta): Promise<AuthResult> {
+    if (!this.canSignUp(input.email)) {
+      throw new ForbiddenException('Sign-up is limited to specific emails on this WAYORA site.');
+    }
     const passwordHash = await this.passwords.hash(input.password);
     let user: User;
     try {

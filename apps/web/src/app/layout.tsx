@@ -15,6 +15,8 @@ export const metadata: Metadata = {
   description:
     "Track journeys in real time, calculate arrival times, set smart checkpoints and know exactly when it's time to move.",
   applicationName: "WAYORA",
+  // Private app for the owner, family and friends: keep it out of search engines.
+  robots: { index: false, follow: false },
 };
 
 export const viewport: Viewport = {

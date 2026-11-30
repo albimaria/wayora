@@ -89,11 +89,15 @@ function createFakePrisma() {
   return { prisma: prisma as unknown as PrismaService, users, sessions };
 }
 
-function setup() {
+function setup(env: { NODE_ENV?: string; SIGNUP_ALLOWED_EMAILS?: string[] } = {}) {
   const fake = createFakePrisma();
   const config = { get: () => 'test-secret-that-is-at-least-32-characters-long' } as unknown as ConfigService<never, true>;
   const tokens = new TokenService(config as never);
-  const service = new AuthService(fake.prisma, new PasswordService(), tokens);
+  const authConfig = {
+    get: (key: string) =>
+      key === 'SIGNUP_ALLOWED_EMAILS' ? (env.SIGNUP_ALLOWED_EMAILS ?? []) : (env.NODE_ENV ?? 'development'),
+  } as unknown as ConfigService<never, true>;
+  const service = new AuthService(fake.prisma, new PasswordService(), tokens, authConfig as never);
   return { ...fake, service, tokens };
 }
 
@@ -183,5 +187,20 @@ describe('AuthService', () => {
     const { service } = setup();
     await expect(service.refresh(undefined, meta)).rejects.toBeInstanceOf(UnauthorizedException);
     await expect(service.refresh('not-a-real-token', meta)).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+});
+
+describe('AuthService sign-up', () => {
+  const bob = { name: 'Bob', email: 'bob@example.com', password: 'correct horse battery' };
+
+  it('lets anyone with the link sign up, in development and production', async () => {
+    await expect(setup().service.register(bob, meta)).resolves.toMatchObject({ user: { email: 'bob@example.com' } });
+    await expect(setup({ NODE_ENV: 'production' }).service.register(bob, meta)).resolves.toBeDefined();
+  });
+
+  it('optionally limits sign-up to listed emails when SIGNUP_ALLOWED_EMAILS is set', async () => {
+    const { service } = setup({ NODE_ENV: 'production', SIGNUP_ALLOWED_EMAILS: ['bob@example.com'] });
+    await expect(service.register(bob, meta)).resolves.toBeDefined();
+    await expect(service.register({ ...alice, email: 'eve@example.com' }, meta)).rejects.toThrow(/limited/);
   });
 });

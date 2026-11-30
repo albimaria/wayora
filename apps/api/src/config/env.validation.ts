@@ -16,6 +16,10 @@ export interface WayoraEnv {
   DATABASE_SSL: boolean;
   /** Express "trust proxy" setting: which proxy hops may set X-Forwarded-For. */
   TRUST_PROXY: string;
+  /** CA certificate (PEM) for verifying a hosted database's TLS certificate, e.g. Aiven's. */
+  DATABASE_CA_CERT: string;
+  /** Optional: limit sign-up to these emails. Empty (default) = anyone with the link can sign up. */
+  SIGNUP_ALLOWED_EMAILS: string[];
 }
 
 /**
@@ -88,6 +92,12 @@ export function validateEnv(raw: Record<string, unknown>): WayoraEnv {
     LOCATION_RETENTION_DAYS: retentionDays,
     DATABASE_SSL: databaseSsl === 'true',
     TRUST_PROXY: readString(raw.TRUST_PROXY, 'loopback'),
+    // Hosting dashboards often store multi-line values with literal "\n" sequences.
+    DATABASE_CA_CERT: readString(raw.DATABASE_CA_CERT, '').replace(/\\n/g, '\n'),
+    SIGNUP_ALLOWED_EMAILS: readString(raw.SIGNUP_ALLOWED_EMAILS, '')
+      .split(',')
+      .map((email) => email.trim().toLowerCase())
+      .filter(Boolean),
   };
 }
 
