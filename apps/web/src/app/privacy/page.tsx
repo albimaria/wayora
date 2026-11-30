@@ -62,7 +62,7 @@ export default function PrivacyPage() {
               <strong>OpenStreetMap</strong> map images are loaded by your browser, so their servers see your IP address.
             </li>
             <li>
-              <strong>Place search</strong> (Photon, based on OpenStreetMap) receives the text you search for from the
+              <strong>Place search</strong> (Photon, or OpenStreetMap&apos;s Nominatim as a fallback) receives the text you search for from the
               WAYORA server, with a location rounded to about 10 km. Your IP address is not shared.
             </li>
             <li>
